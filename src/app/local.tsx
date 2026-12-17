@@ -1,6 +1,13 @@
 import * as Notifications from "expo-notifications";
 import { useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 // CODELAB 2: CANCEL SPECIFIC SCHEDULED NOTIFICATION
 let activeReminderId: string | null = null;
@@ -44,34 +51,59 @@ export default function LocalScreen() {
   const [missionReminderId, setMissionReminderId] = useState<string | null>(
     null,
   );
+  const [statusMessage, setStatusMessage] = useState(
+    "Pilih aksi untuk mencoba notifikasi.",
+  );
 
   const triggerInstantNotification = async () => {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "Notifikasi Instan",
-        body: "Pemberitahuan lokal muncul langsung saat dipicu.",
-        sound: true,
-        data: { screen: "/local" },
-      },
-      trigger: null,
-    });
+    try {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Notifikasi Instan",
+          body: "Notifikasi berhasil dikirim saat tombol ditekan.",
+          sound: true,
+          data: { screen: "/local" },
+        },
+        trigger: null,
+      });
+      setStatusMessage("Notifikasi instan berhasil dikirim.");
+    } catch (error) {
+      console.error("Gagal mengirim notifikasi instan:", error);
+      Alert.alert(
+        "Notifikasi Gagal",
+        error instanceof Error
+          ? error.message
+          : "Notifikasi tidak dapat dikirim.",
+      );
+    }
   };
 
   const triggerDelayedNotification = async () => {
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "Pengingat Tertunda",
-        body: "Notifikasi ini muncul 5 detik setelah dijadwalkan.",
-        sound: true,
-        data: { screen: "/local" },
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: 5,
-        repeats: false,
-      },
-    });
-    setLastScheduledId(id);
+    try {
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Pengingat 10 Detik",
+          body: "Ini notifikasi yang dijadwalkan 10 detik sebelumnya.",
+          sound: true,
+          data: { screen: "/local" },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: 10,
+          repeats: false,
+        },
+      });
+      setLastScheduledId(id);
+      setStatusMessage("Pengingat berhasil dijadwalkan untuk 10 detik lagi.");
+    } catch (error) {
+      console.error("Gagal menjadwalkan notifikasi:", error);
+      Alert.alert(
+        "Jadwal Gagal",
+        error instanceof Error
+          ? error.message
+          : "Notifikasi tidak dapat dijadwalkan.",
+      );
+    }
   };
 
   const cancelLastScheduled = async () => {
@@ -81,6 +113,7 @@ export default function LocalScreen() {
     }
     await Notifications.cancelScheduledNotificationAsync(lastScheduledId);
     setLastScheduledId(null);
+    setStatusMessage("Jadwal notifikasi berhasil dibatalkan.");
     Alert.alert(
       "Dibatalkan",
       "Notifikasi terjadwal terakhir berhasil dibatalkan.",
@@ -90,101 +123,278 @@ export default function LocalScreen() {
   const handleStartMission = async () => {
     const id = await startMissionWithReminder();
     setMissionReminderId(id);
+    setStatusMessage("Alarm misi berhasil dijadwalkan untuk 30 menit lagi.");
   };
 
   const handleCompleteMission = async () => {
     await completeMissionAndCancelAlert();
     setMissionReminderId(null);
+    setStatusMessage("Alarm misi dibatalkan.");
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Local & Scheduled Notifications</Text>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>PUSAT NOTIFIKASI</Text>
+        <Text style={styles.title}>Pengingat Anda</Text>
+        <Text style={styles.subtitle}>
+          Kirim notifikasi sekarang atau atur pengingat sesuai kebutuhan.
+        </Text>
+      </View>
 
-      <TouchableOpacity
-        style={styles.button}
-        onPress={triggerInstantNotification}
-      >
-        <Text style={styles.buttonText}>Kirim Notifikasi Instan</Text>
-      </TouchableOpacity>
+      <View style={styles.statusCard}>
+        <View style={styles.statusDot} />
+        <Text style={styles.statusText}>{statusMessage}</Text>
+      </View>
 
-      <TouchableOpacity
-        style={styles.button}
-        onPress={triggerDelayedNotification}
-      >
-        <Text style={styles.buttonText}>Jadwalkan 5 Detik</Text>
-      </TouchableOpacity>
+      <Text style={styles.sectionTitle}>Notifikasi Lokal</Text>
+      <View style={styles.card}>
+        <View style={styles.cardHeading}>
+          <View>
+            <Text style={styles.cardEyebrow}>KIRIM SEKARANG</Text>
+            <Text style={styles.cardTitle}>Notifikasi instan</Text>
+          </View>
+          <Text style={styles.cardBadge}>SEKARANG</Text>
+        </View>
+        <Text style={styles.cardDescription}>
+          Tampilkan notifikasi langsung saat tombol ditekan.
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.primaryButton}
+          onPress={triggerInstantNotification}
+        >
+          <Text style={styles.buttonText}>Kirim Notifikasi</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity
-        style={styles.cancelButton}
-        onPress={cancelLastScheduled}
-      >
-        <Text style={styles.buttonText}>Batalkan Jadwal Terakhir</Text>
-      </TouchableOpacity>
+      <View style={styles.card}>
+        <View style={styles.cardHeading}>
+          <View>
+            <Text style={styles.cardEyebrow}>PENGINGAT TERJADWAL</Text>
+            <Text style={styles.cardTitle}>Jadwalkan notifikasi</Text>
+          </View>
+          <Text style={styles.cardBadge}>10 DETIK</Text>
+        </View>
+        <Text style={styles.cardDescription}>
+          Notifikasi akan muncul 10 detik setelah dijadwalkan.
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={triggerDelayedNotification}
+        >
+          <Text style={styles.buttonText}>Jadwalkan 10 Detik</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.textButton}
+          onPress={cancelLastScheduled}
+        >
+          <Text style={styles.cancelText}>Batalkan jadwal terakhir</Text>
+        </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity
-        style={styles.missionButton}
-        onPress={handleStartMission}
-      >
-        <Text style={styles.buttonText}>Mulai Misi (Alarm 30 Menit)</Text>
-      </TouchableOpacity>
+      <Text style={styles.sectionTitle}>Alarm Misi</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Pengingat 30 menit</Text>
+        <Text style={styles.cardDescription}>
+          Atur alarm misi, lalu batalkan kapan saja sebelum waktunya.
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={handleStartMission}
+        >
+          <Text style={styles.buttonText}>Mulai Alarm Misi</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.textButton}
+          onPress={handleCompleteMission}
+        >
+          <Text style={styles.cancelText}>Selesaikan & batalkan alarm</Text>
+        </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity
-        style={styles.cancelButton}
-        onPress={handleCompleteMission}
-      >
-        <Text style={styles.buttonText}>Selesaikan Misi & Batalkan Alarm</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.infoText}>
-        ID Terjadwal Aktif: {lastScheduledId ?? "Tidak ada"}
-      </Text>
-      <Text style={styles.infoText}>
-        ID Alarm Misi Aktif: {missionReminderId ?? "Tidak ada"}
-      </Text>
-    </View>
+      <View style={styles.detailsCard}>
+        <Text style={styles.sectionTitle}>Status Jadwal</Text>
+        <Text style={styles.infoLabel}>Notifikasi 10 detik</Text>
+        <Text selectable style={styles.infoText}>
+          {lastScheduledId ?? "Belum ada jadwal aktif"}
+        </Text>
+        <Text style={styles.infoLabel}>Alarm misi</Text>
+        <Text selectable style={styles.infoText}>
+          {missionReminderId ?? "Belum ada alarm aktif"}
+        </Text>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: "center",
-    gap: 10,
-    backgroundColor: "#fff",
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 32,
+    paddingBottom: 40,
+    gap: 14,
+    backgroundColor: "#0b1220",
+  },
+  header: {
+    marginBottom: 6,
+  },
+  eyebrow: {
+    color: "#60a5fa",
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.5,
   },
   title: {
-    fontSize: 20,
+    marginTop: 8,
+    color: "#f8fafc",
+    fontSize: 30,
+    fontWeight: "800",
+  },
+  subtitle: {
+    marginTop: 6,
+    color: "#9aa9bd",
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  statusCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    gap: 10,
+    borderRadius: 14,
+    backgroundColor: "#12233a",
+    borderWidth: 1,
+    borderColor: "#1d3b5f",
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#38bdf8",
+  },
+  statusText: {
+    flex: 1,
+    color: "#d8e6f7",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  sectionTitle: {
+    marginTop: 4,
+    color: "#e2e8f0",
+    fontSize: 17,
     fontWeight: "700",
-    marginBottom: 6,
-    textAlign: "center",
   },
-  button: {
+  card: {
+    padding: 17,
+    gap: 12,
+    borderRadius: 18,
+    backgroundColor: "#121d2e",
+    borderWidth: 1,
+    borderColor: "#24344a",
+  },
+  cardHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  cardEyebrow: {
+    color: "#7f93ad",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  cardTitle: {
+    marginTop: 4,
+    color: "#f1f5f9",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  cardBadge: {
+    overflow: "hidden",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: "#1e3551",
+    color: "#93c5fd",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  cardDescription: {
+    color: "#9aa9bd",
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  primaryButton: {
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 13,
     backgroundColor: "#2563eb",
-    padding: 13,
-    borderRadius: 8,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
   },
-  missionButton: {
+  secondaryButton: {
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 13,
     backgroundColor: "#0f766e",
-    padding: 13,
-    borderRadius: 8,
+    flexDirection: "row",
     alignItems: "center",
-  },
-  cancelButton: {
-    backgroundColor: "#dc2626",
-    padding: 13,
-    borderRadius: 8,
-    alignItems: "center",
+    justifyContent: "space-between",
   },
   buttonText: {
-    color: "#fff",
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  buttonArrow: {
+    color: "#ffffff",
+    fontSize: 26,
+    lineHeight: 28,
+    fontWeight: "300",
+  },
+  textButton: {
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelText: {
+    color: "#fca5a5",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  detailsCard: {
+    marginTop: 2,
+    padding: 16,
+    gap: 8,
+    borderRadius: 16,
+    backgroundColor: "#101a29",
+    borderWidth: 1,
+    borderColor: "#24344a",
+  },
+  infoLabel: {
+    marginTop: 4,
+    color: "#9aa9bd",
+    fontSize: 12,
     fontWeight: "600",
   },
   infoText: {
-    marginTop: 4,
-    fontSize: 13,
-    color: "#4b5563",
+    color: "#dbeafe",
+    fontSize: 12,
+    lineHeight: 18,
+    fontVariant: ["tabular-nums"],
   },
 });

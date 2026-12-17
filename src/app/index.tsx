@@ -1,16 +1,59 @@
-import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-// CODELAB 1: REPEATING DAILY ALARM TRIGGER
-export async function scheduleFiveSecondNotification(): Promise<string> {
-  const notificationId = await Notifications.scheduleNotificationAsync({
+async function ensureNotificationPermission(): Promise<boolean> {
+  if (Platform.OS === "web") {
+    Alert.alert(
+      "Platform Tidak Didukung",
+      "Notifikasi hanya tersedia di aplikasi perangkat.",
+    );
+    return false;
+  }
+
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "default",
+      importance: AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#FF231F7C",
+    });
+  }
+
+  const { status } = await Notifications.getPermissionsAsync();
+  const finalStatus =
+    status === "granted"
+      ? status
+      : (await Notifications.requestPermissionsAsync()).status;
+
+  if (finalStatus !== "granted") {
+    Alert.alert(
+      "Izin Ditolak",
+      "Aktifkan izin notifikasi untuk menggunakan fitur ini.",
+    );
+    return false;
+  }
+
+  return true;
+}
+
+export async function scheduleDailyNotification(): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Lunchtime Operative! 🍲',
-      body: 'Your favorite Level 5 Seblak spot is open. Order now before it sells out!',
+      title: "Lunchtime Operative! 🍲",
+      body: "Your favorite Level 5 Seblak spot is open. Order now before it sells out!",
       sound: true,
-      data: { promoCode: 'EATGOOD99' },
+      data: { promoCode: "EATGOOD99" },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -18,124 +61,382 @@ export async function scheduleFiveSecondNotification(): Promise<string> {
       minute: 0,
     },
   });
-
-  return notificationId;
 }
 
-/**
- * Cancels a specific scheduled notification by its ID.
- * @param {string} notificationId The ID returned when scheduling the notification.
- */
-export async function cancelSpecificReminder(notificationId: string): Promise<void> {
+export async function scheduleFiveSecondNotification(): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Notifikasi 5 Detik",
+      body: "Notifikasi terjadwal Anda sudah tiba.",
+      sound: true,
+      data: { screen: "/" },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 5,
+      repeats: false,
+    },
+  });
+}
+
+export async function sendImmediateNotification(): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Notifikasi Langsung",
+      body: "Notifikasi muncul saat tombol ditekan.",
+      sound: true,
+      data: { screen: "/" },
+    },
+    trigger: null,
+  });
+}
+
+export async function cancelSpecificReminder(
+  notificationId: string,
+): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(notificationId);
-  Alert.alert('Mission Aborted', 'Scheduled reminder has been canceled!');
+  Alert.alert("Dibatalkan", "Notifikasi terjadwal berhasil dibatalkan.");
 }
 
-/**
- * Wipes all scheduled notifications and dismisses active alerts in the tray.
- */
 export async function clearAllReminders(): Promise<void> {
-  // Cancel all future upcoming scheduled alerts
   await Notifications.cancelAllScheduledNotificationsAsync();
-
-  // Clear all currently displayed notifications sitting in the user's notification tray
   await Notifications.dismissAllNotificationsAsync();
-
-  Alert.alert('Tray Cleared', 'All reminders have been wiped clean.');
+  Alert.alert(
+    "Selesai",
+    "Semua jadwal dan notifikasi aktif telah dibersihkan.",
+  );
 }
 
 export default function IndexScreen() {
   const router = useRouter();
   const [scheduledId, setScheduledId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState("Pilih aksi notifikasi.");
+
+  const handleSendImmediate = async () => {
+    try {
+      if (!(await ensureNotificationPermission())) return;
+      await sendImmediateNotification();
+      setStatusMessage("Notifikasi langsung berhasil dikirim.");
+    } catch (error) {
+      console.error("Gagal mengirim notifikasi langsung:", error);
+      Alert.alert(
+        "Notifikasi Gagal",
+        error instanceof Error
+          ? error.message
+          : "Notifikasi tidak dapat dikirim.",
+      );
+    }
+  };
+
+  const handleScheduleFiveSeconds = async () => {
+    try {
+      if (!(await ensureNotificationPermission())) return;
+      const id = await scheduleFiveSecondNotification();
+      setScheduledId(id);
+      setStatusMessage("Notifikasi berhasil dijadwalkan untuk 5 detik lagi.");
+    } catch (error) {
+      console.error("Gagal menjadwalkan notifikasi 5 detik:", error);
+      Alert.alert(
+        "Jadwal Gagal",
+        error instanceof Error
+          ? error.message
+          : "Notifikasi tidak dapat dijadwalkan.",
+      );
+    }
+  };
 
   const handleScheduleDaily = async () => {
-    const id = await scheduleFiveSecondNotification();
-    setScheduledId(id);
-    Alert.alert('Scheduled', `Daily reminder ID: ${id}`);
+    try {
+      if (!(await ensureNotificationPermission())) return;
+      const id = await scheduleDailyNotification();
+      setScheduledId(id);
+      setStatusMessage("Alarm harian berhasil dijadwalkan pada pukul 12:00.");
+    } catch (error) {
+      console.error("Gagal menjadwalkan alarm harian:", error);
+      Alert.alert(
+        "Jadwal Gagal",
+        error instanceof Error
+          ? error.message
+          : "Alarm harian tidak dapat dijadwalkan.",
+      );
+    }
   };
 
   const handleCancelSpecific = async () => {
     if (!scheduledId) {
-      Alert.alert('No Active ID', 'Schedule a reminder first to get a notificationId.');
+      Alert.alert("Belum Ada Jadwal", "Jadwalkan notifikasi terlebih dahulu.");
       return;
     }
-    await cancelSpecificReminder(scheduledId);
-    setScheduledId(null);
+
+    try {
+      await cancelSpecificReminder(scheduledId);
+      setScheduledId(null);
+      setStatusMessage("Jadwal notifikasi terakhir berhasil dibatalkan.");
+    } catch (error) {
+      console.error("Gagal membatalkan notifikasi:", error);
+      Alert.alert(
+        "Gagal Membatalkan",
+        error instanceof Error
+          ? error.message
+          : "Jadwal tidak dapat dibatalkan.",
+      );
+    }
+  };
+
+  const handleClearAll = async () => {
+    try {
+      await clearAllReminders();
+      setScheduledId(null);
+      setStatusMessage("Semua jadwal notifikasi sudah dibersihkan.");
+    } catch (error) {
+      console.error("Gagal membersihkan notifikasi:", error);
+      Alert.alert(
+        "Gagal Membersihkan",
+        error instanceof Error
+          ? error.message
+          : "Notifikasi tidak dapat dibersihkan.",
+      );
+    }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Modul 6 - Local & Scheduled</Text>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>MODUL 6</Text>
+        <Text style={styles.title}>Local & Scheduled</Text>
+        <Text style={styles.subtitle}>
+          Kirim notifikasi sekarang atau jadwalkan pengingat.
+        </Text>
+      </View>
 
-      <TouchableOpacity style={styles.button} onPress={handleScheduleDaily}>
-        <Text style={styles.buttonText}>Jadwalkan Alarm Harian (12:00)</Text>
+      <View style={styles.statusCard}>
+        <View style={styles.statusDot} />
+        <Text style={styles.statusText}>{statusMessage}</Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>Coba Notifikasi</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardDescription}>
+          Kirim sekarang untuk melihat notifikasi langsung, atau jadwalkan agar
+          muncul setelah 5 detik.
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.primaryButton}
+          onPress={handleSendImmediate}
+        >
+          <Text style={styles.buttonText}>Kirim Notifikasi Sekarang</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={handleScheduleFiveSeconds}
+        >
+          <Text style={styles.buttonText}>Jadwalkan Notifikasi 5 Detik</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sectionTitle}>Pengingat Harian</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Alarm pukul 12:00</Text>
+        <Text style={styles.cardDescription}>
+          Atur pengingat harian yang sudah tersedia.
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={handleScheduleDaily}
+        >
+          <Text style={styles.buttonText}>Jadwalkan Alarm Harian</Text>
+          <Text style={styles.buttonArrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.cancelButton}
+          onPress={handleCancelSpecific}
+        >
+          <Text style={styles.cancelButtonText}>Batalkan jadwal terakhir</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.clearButton}
+          onPress={handleClearAll}
+        >
+          <Text style={styles.buttonText}>Hapus Semua Notifikasi</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={styles.pushButton}
+        onPress={() => router.push("/push")}
+      >
+        <Text style={styles.buttonText}>Buka Layar Push Token</Text>
+        <Text style={styles.buttonArrow}>›</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.warnButton} onPress={handleCancelSpecific}>
-        <Text style={styles.buttonText}>Batalkan Notifikasi Ini Saja</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.dangerButton} onPress={clearAllReminders}>
-        <Text style={styles.buttonText}>Clear All Reminders</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.pushNavButton} onPress={() => router.push('/push')}>
-        <Text style={styles.buttonText}>Buka Layar Ambil Push Token</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.metaText}>
-        Saved Notification ID: {scheduledId ?? 'Belum ada'}
-      </Text>
-    </View>
+      <View style={styles.detailsCard}>
+        <Text style={styles.infoLabel}>ID jadwal terakhir</Text>
+        <Text selectable style={styles.infoText}>
+          {scheduledId ?? "Belum ada jadwal aktif"}
+        </Text>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 20,
-    gap: 12,
-    backgroundColor: '#fff',
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 32,
+    paddingBottom: 40,
+    gap: 14,
+    backgroundColor: "#0b1220",
+  },
+  header: {
+    marginBottom: 6,
+  },
+  eyebrow: {
+    color: "#60a5fa",
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.5,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
+    marginTop: 8,
+    color: "#f8fafc",
+    fontSize: 29,
+    fontWeight: "800",
   },
-  button: {
-    backgroundColor: '#2563eb',
-    padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
+  subtitle: {
+    marginTop: 6,
+    color: "#9aa9bd",
+    fontSize: 15,
+    lineHeight: 22,
   },
-  warnButton: {
-    backgroundColor: '#d97706',
+  statusCard: {
+    flexDirection: "row",
+    alignItems: "center",
     padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    backgroundColor: "#12233a",
+    borderWidth: 1,
+    borderColor: "#1d3b5f",
   },
-  dangerButton: {
-    backgroundColor: '#dc2626',
-    padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#38bdf8",
   },
-  pushNavButton: {
-    backgroundColor: '#4f46e5',
-    padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
+  statusText: {
+    flex: 1,
+    color: "#d8e6f7",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  sectionTitle: {
+    marginTop: 4,
+    color: "#e2e8f0",
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  card: {
+    padding: 17,
+    gap: 12,
+    borderRadius: 18,
+    backgroundColor: "#121d2e",
+    borderWidth: 1,
+    borderColor: "#24344a",
+  },
+  cardTitle: {
+    color: "#f1f5f9",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  cardDescription: {
+    color: "#9aa9bd",
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  primaryButton: {
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    backgroundColor: "#2563eb",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  secondaryButton: {
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    backgroundColor: "#0f766e",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  cancelButton: {
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelButtonText: {
+    color: "#fca5a5",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  clearButton: {
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 13,
+    backgroundColor: "#b91c1c",
+  },
+  pushButton: {
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    backgroundColor: "#4f46e5",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   buttonText: {
-    color: '#fff',
-    fontWeight: '600',
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "700",
   },
-  metaText: {
-    marginTop: 8,
-    fontSize: 13,
-    color: '#4b5563',
-    textAlign: 'center',
+  buttonArrow: {
+    color: "#ffffff",
+    fontSize: 26,
+    lineHeight: 28,
+    fontWeight: "300",
+  },
+  detailsCard: {
+    padding: 16,
+    gap: 8,
+    borderRadius: 16,
+    backgroundColor: "#101a29",
+    borderWidth: 1,
+    borderColor: "#24344a",
+  },
+  infoLabel: {
+    color: "#9aa9bd",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  infoText: {
+    color: "#dbeafe",
+    fontSize: 12,
+    lineHeight: 18,
   },
 });
